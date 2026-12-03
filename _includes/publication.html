@@ -6,6 +6,8 @@
       <source src="{{ project.video | relative_url }}" type="video/mp4">
       <a href="{{ project.video | relative_url }}">Download gameplay video</a>
     </video>
+    {% elsif project.light_demo %}
+    {% include light-demo.html project=project %}
     {% else %}
     <button class="image-zoom" type="button" data-lightbox aria-label="Enlarge figure: {{ project.title | escape }}">
       <img src="{{ project.image | relative_url }}" alt="Overview of {{ project.title | escape }}" loading="lazy" decoding="async">

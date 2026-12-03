@@ -74,6 +74,27 @@ h1, h2, h3 { margin: 0; line-height: 1.2; letter-spacing: -.035em; }
 .publication-media img { width: 100%; height: auto; }
 .publication-media video { width: 100%; border-radius: 7px; background: #111; }
 .image-zoom { display: block; position: relative; width: 100%; padding: 0; border: 0; background: transparent; overflow: hidden; cursor: zoom-in; }
+/* Interactive relighting figure (_includes/light-demo.html): the generated 360° environment map is the control */
+.light-demo { margin: 0; }
+.light-demo-pano { position: relative; overflow: hidden; border-radius: 7px; background: #1b1916; cursor: crosshair; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.light-demo-pano:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.light-demo-pano img { display: block; width: 100%; height: auto; -webkit-user-drag: none; }
+.light-demo-frame { transition: opacity .18s ease; }
+.light-demo-layer { position: absolute; top: 0; left: 0; }
+.light-demo-dot { position: absolute; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: rgba(255, 255, 255, .6); box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); pointer-events: none; }
+.light-demo-light { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid #fff; border-radius: 50%; background: rgba(255, 236, 200, .35); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 0 16px 5px rgba(255, 210, 140, .8); pointer-events: none; transition: left .12s ease, top .12s ease; }
+.light-demo-light.is-jump { transition: none; }
+.light-demo-caption { margin-top: 9px; color: var(--muted); font-size: 12.5px; line-height: 1.55; text-align: center; text-wrap: balance; }
+.light-demo-caption strong, .light-demo-note { display: block; }
+.light-demo-caption strong { color: var(--text); font-weight: 600; }
+.light-demo-zoom { position: absolute; top: 7px; right: 7px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(18, 22, 20, .62); color: #fff; cursor: zoom-in; }
+.light-demo-zoom:hover { background: rgba(18, 22, 20, .85); }
+.light-demo-zoom:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.light-demo-zoom svg { width: 16px; height: 16px; }
+.lightbox .light-demo-pano { width: 88vw; max-width: 1024px; }
+.lightbox .light-demo-zoom { display: none; }
+.light-demo .hint-touch { display: none; }
+@media (hover: none) { .light-demo .hint-hover { display: none; } .light-demo .hint-touch { display: inline; } }
 .venue { display: inline-block; color: var(--accent); background: var(--soft); border-radius: 4px; padding: 4px 9px; font-size: 16px; font-weight: 700; line-height: 1.4; margin-bottom: 11px; }
 .project-meta { color: var(--muted); font-size: 14px; font-weight: 600; margin-bottom: 11px; }
 .publication h3 { font-size: 21px; font-weight: 600; line-height: 1.35; letter-spacing: -.02em; }

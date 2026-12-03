@@ -50,4 +50,136 @@
     document.body.classList.remove('lightbox-open');
     dialogImage.removeAttribute('src');
   });
+
+  // Interactive relighting figures (_includes/light-demo.html): one generated 360° environment map per light position.
+  // The pointer's spot on the panorama is a light direction (equirectangular: centre = straight ahead, edges = behind
+  // the camera, top = up), and the available position nearest to it is shown. The light moves only on a click, tap or
+  // drag (or the arrow keys), so visitors can look around the panorama without changing it.
+  document.querySelectorAll('[data-light-demo]').forEach((root) => {
+    const dir = root.dataset.dir.replace(/\/$/, '');
+    const frames = root.dataset.frames.trim().split(/\s+/).map((tag) => {
+      const [az, el] = tag.split('_').map(Number);
+      return { tag, az, el };
+    });
+    const levels = [...new Set(frames.map((f) => f.el))].sort((a, b) => a - b);
+    const rad = Math.PI / 180;
+    const closeness = (f, az, el) => Math.sin(f.el * rad) * Math.sin(el * rad) + Math.cos(f.el * rad) * Math.cos(el * rad) * Math.cos((f.az - az) * rad);
+    const nearest = (az, el) => frames.reduce((best, f) => (closeness(f, az, el) > closeness(best, az, el) ? f : best));
+    const wrap = (a) => ((a + 540) % 360) - 180;
+    let big = false;   // the enlarged view (lightbox) uses the full-resolution frames, env_<tag>_lg.jpg
+    const src = (f, large = big) => `${dir}/env_${f.tag}${large ? '_lg' : ''}.jpg`;
+    const pos = (az, el) => ({ left: `${50 + az / 3.6}%`, top: `${50 - el / 1.8}%` });
+
+    const pano = root.querySelector('.light-demo-pano');
+    const make = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e; };
+
+    // Two stacked copies of the image, cross-faded once the next frame has decoded.
+    const base = root.querySelector('img.light-demo-frame'), top = base.cloneNode();
+    top.classList.add('light-demo-layer');
+    top.removeAttribute('loading');
+    top.alt = '';
+    top.style.opacity = '0';
+    base.after(top);
+    const layers = [base, top];
+    let front = 0;
+
+    // Positions behind the camera (azimuth ±180) sit on both edges of the panorama.
+    frames.forEach((f) => (Math.abs(f.az) === 180 ? [-180, 180] : [f.az]).forEach((a) => {
+      const dot = make('i', 'light-demo-dot'); Object.assign(dot.style, pos(a, f.el)); pano.append(dot);
+    }));
+    const marker = make('span', 'light-demo-light');
+    pano.append(marker);
+
+    // Enlarge button: opens the site's image viewer with this panorama, which stays interactive there.
+    const zoom = make('button', 'light-demo-zoom');
+    zoom.type = 'button';
+    zoom.title = 'Enlarge';
+    zoom.setAttribute('aria-label', 'Enlarge the environment map');
+    zoom.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
+    ['pointerdown', 'pointermove'].forEach((type) => zoom.addEventListener(type, (event) => event.stopPropagation()));
+    pano.append(zoom);
+    const home = pano.parentNode, homeNext = pano.nextSibling;
+    const showFrame = () => { layers[front].src = src(current); };
+    zoom.addEventListener('click', () => {
+      const viewer = dialog.querySelector('.lightbox-image');
+      viewer.hidden = true;
+      viewer.after(pano);
+      const touch = window.matchMedia('(hover: none)').matches;
+      dialog.querySelector('.lightbox-caption').textContent = `${touch ? 'Tap' : 'Click'} to move the light. ${root.querySelector('.light-demo-note').textContent}.`;
+      big = true;
+      showFrame();
+      frames.forEach((f) => { new Image().src = src(f, true); });
+      dialog.showModal();
+      document.body.classList.add('lightbox-open');
+      dialog.addEventListener('close', () => {
+        home.insertBefore(pano, homeNext);
+        viewer.hidden = false;
+        big = false;
+        showFrame();
+        zoom.focus({ preventScroll: true });
+      }, { once: true });
+    });
+
+    let current = frames.find((f) => f.tag === root.dataset.start) || frames[0];
+    let az = current.az, token = 0, markerAz = null;
+    const describe = (f) => {
+      const side = Math.abs(f.az) >= 135 ? 'behind the camera' : f.az < -15 ? 'on the left' : f.az > 15 ? 'on the right' : 'in front';
+      return `Light ${side}: azimuth ${f.az} degrees, elevation ${f.el} degrees`;
+    };
+    function place(f) {
+      const shown = Math.abs(f.az) === 180 ? (az >= 0 ? 180 : -180) : f.az;   // the edge on the pointer's side
+      marker.classList.toggle('is-jump', markerAz === null || Math.abs(shown - markerAz) > 180);
+      markerAz = shown;
+      Object.assign(marker.style, pos(shown, f.el));
+      pano.setAttribute('aria-valuenow', f.az);
+      pano.setAttribute('aria-valuetext', describe(f));
+    }
+    function show(f) {
+      place(f);
+      if (f === current) return;
+      current = f;
+      const id = ++token, next = layers[1 - front];
+      next.src = src(f);
+      const swap = () => {
+        if (id !== token) return;
+        next.style.opacity = '1';
+        layers[front].style.opacity = '0';
+        front = 1 - front;
+      };
+      (next.decode ? next.decode() : Promise.resolve()).then(swap, swap);
+    }
+    place(current);
+
+    // Preload every frame once the figure is near the viewport.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      frames.forEach((f) => { new Image().src = src(f, false); });
+    }, { rootMargin: '300px 0px' });
+    observer.observe(root);
+
+    function fromPointer(event) {
+      const box = pano.getBoundingClientRect();
+      const u = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1);
+      const v = Math.min(Math.max((event.clientY - box.top) / box.height, 0), 1);
+      az = (u - 0.5) * 360;
+      show(nearest(az, (0.5 - v) * 180));
+    }
+    pano.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse') pano.setPointerCapture(event.pointerId);   // keep dragging past the edge
+      fromPointer(event);
+    });
+    pano.addEventListener('pointermove', (event) => { if (event.buttons) fromPointer(event); });
+    pano.addEventListener('keydown', (event) => {
+      const step = { ArrowLeft: [-30, 0], ArrowRight: [30, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const level = levels[Math.min(Math.max(levels.indexOf(current.el) + step[1], 0), levels.length - 1)];
+      // Keep stepping until a different position comes up (the grid of positions has gaps).
+      let f = current, tries = 0;
+      az = current.az;
+      do { az = wrap(az + step[0]); f = nearest(az, level); } while (f === current && step[0] && ++tries < 12);
+      show(f);
+    });
+  });
 })();
