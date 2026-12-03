@@ -182,4 +182,68 @@
       show(f);
     });
   });
+
+  // Interactive UniLight figure (_includes/unilight-demo.html): tabs, retrieval sets, a relighting slider that rotates
+  // the target environment map, and generation scenes. Everything changes only on a click, tap, drag or key press.
+  document.querySelectorAll('[data-unilight-demo]').forEach((root) => {
+    const dir = root.dataset.dir.replace(/\/$/, '');
+    const tabs = [...root.querySelectorAll('[role="tab"]')];
+    const panels = tabs.map((tab) => document.getElementById(tab.getAttribute('aria-controls')));
+    const opened = new Set([0]);
+    const onOpen = [];   // per panel: called the first time it is shown (to preload its images)
+    const select = (index, focus) => {
+      tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-selected', i === index);
+        tab.tabIndex = i === index ? 0 : -1;
+        panels[i].hidden = i !== index;
+      });
+      if (focus) tabs[index].focus();
+      if (!opened.has(index)) { opened.add(index); if (onOpen[index]) onOpen[index](); }
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => select(i));
+      tab.addEventListener('keydown', (event) => {
+        const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[event.key];
+        if (to === undefined) return;
+        event.preventDefault();
+        select((to + tabs.length) % tabs.length, true);
+      });
+    });
+    // Buttons of which exactly one is pressed; choose(button) runs when another one is clicked.
+    const group = (buttons, choose) => buttons.forEach((button) => button.addEventListener('click', () => {
+      if (button.getAttribute('aria-pressed') === 'true') return;
+      buttons.forEach((b) => b.setAttribute('aria-pressed', b === button));
+      choose(button);
+    }));
+    const preload = (urls) => urls.forEach((url) => { new Image().src = url; });
+    const [retrieval, relighting, generation] = panels;
+
+    const sets = [...retrieval.querySelectorAll('.ul-retrieval-set')];
+    group([...retrieval.querySelectorAll('.ul-chip')], (b) => sets.forEach((set, i) => { set.hidden = i !== Number(b.dataset.set); }));
+
+    const slider = relighting.querySelector('input[type="range"]'), readout = relighting.querySelector('output');
+    const [input, env, relit] = ['input', 'env', 'out'].map((part) => relighting.querySelector(`.ul-relight-${part} img`));
+    let scene = relighting.dataset.scene;
+    const frame = (kind, deg) => `${dir}/relight/${scene}/${kind}_${deg}.jpg`;
+    const frames = () => [...Array(36).keys()].flatMap((i) => [frame('env', i * 10), frame('relit', i * 10)]);
+    const update = () => {
+      const value = Number(slider.value), deg = (value + 360) % 360;   // -180..180 on the slider, 0..350 in the files
+      env.src = frame('env', deg);
+      relit.src = frame('relit', deg);
+      env.alt = `Target lighting: environment map rotated by ${value} degrees`;
+      readout.textContent = `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value)}°`;
+    };
+    slider.addEventListener('input', update);
+    group([...relighting.querySelectorAll('.ul-thumb')], (b) => {
+      scene = relighting.dataset.scene = b.dataset.scene;
+      input.src = `${dir}/relight/${scene}/input.jpg`;
+      update();
+      preload(frames());
+    });
+    onOpen[1] = () => preload(frames());
+
+    const scenes = [...generation.querySelectorAll('.ul-generation')];
+    group([...generation.querySelectorAll('.ul-thumb')], (b) => scenes.forEach((s) => { s.hidden = s.dataset.scene !== b.dataset.scene; }));
+    onOpen[2] = () => preload(scenes.flatMap((s) => [...s.querySelectorAll('img')].map((img) => img.src)));
+  });
 })();

@@ -1,0 +1,32 @@
+# Interactive UniLight figure (_includes/unilight-demo.html), shown on posts with `unilight_demo: true`.
+# Images are in images/unilight/ (from the project page, lvsn.github.io/UniLight, and the UniLight benchmark).
+dir: images/unilight
+
+# Cross-modal retrieval: a query and its nearest neighbour from another modality in the joint lighting embedding.
+# kind: text, photo, irradiance or envmap. Images are retrieval/<n>_query.jpg and <n>_result.jpg, n counting pairs
+# from 1 across the sets. A text query has its description instead of an image.
+retrieval:
+  - - query: { kind: text, text: "indoor, natural daylight, above-right position, bright illumination, cool-toned, blue color palette" }
+      result: { kind: envmap }
+    - query: { kind: photo }
+      result: { kind: envmap }
+  - - query: { kind: irradiance }
+      result: { kind: photo }
+    - query: { kind: text, text: "outdoor, direct sun left, bright warm light, clear sky illumination" }
+      result: { kind: envmap }
+  - - query: { kind: envmap }
+      result: { kind: photo }
+    - query: { kind: irradiance }
+      result: { kind: envmap }
+
+# Relighting under a rotated environment map: relight/<id>/input.jpg, env_<deg>.jpg, relit_<deg>.jpg, deg = 0, 10, ..., 350.
+relighting:
+  - { id: indoor, label: Indoor scene }
+  - { id: outdoor, label: Outdoor scene }
+
+# Environment maps generated from a single photo: gen/<id>/input.jpg, unilight.jpg, gt.jpg.
+generation:
+  - { id: indoor1, label: Indoor scene 1 }
+  - { id: indoor2, label: Indoor scene 2 }
+  - { id: outdoor1, label: Outdoor scene 1 }
+  - { id: outdoor2, label: Outdoor scene 2 }

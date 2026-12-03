@@ -1,0 +1,95 @@
+{% comment %}
+  Interactive UniLight figure with three tabs (data and image layout: _data/unilight_demo.yml):
+  - Retrieval: pairs of a query and its nearest neighbour from another modality, in sets picked with numbered buttons.
+  - Relighting: an input photo relit under an environment map that the slider rotates (in 10-degree steps).
+  - Env. map generation: an environment map generated from a single photo, next to the ground truth.
+  Everything is rendered here; assets/site.js switches tabs, sets and scenes and drives the slider. Images in hidden
+  tabs load lazily, once shown. Without JavaScript the first retrieval set stays as a still figure.
+{% endcomment %}
+{%- assign data = site.data.unilight_demo -%}
+{%- assign dir = data.dir | relative_url -%}
+{%- capture kinds %}text:Text,photo:Photo,irradiance:Irradiance,envmap:Env. map{% endcapture -%}
+{%- assign labels = kinds | split: ',' -%}
+<figure class="ul-demo" data-unilight-demo data-dir="{{ dir }}">
+  <div class="ul-tabs" role="tablist" aria-label="UniLight applications">
+    <button type="button" role="tab" id="ul-tab-retrieval" aria-controls="ul-panel-retrieval" aria-selected="true">Retrieval</button>
+    <button type="button" role="tab" id="ul-tab-relighting" aria-controls="ul-panel-relighting" aria-selected="false" tabindex="-1">Relighting</button>
+    <button type="button" role="tab" id="ul-tab-generation" aria-controls="ul-panel-generation" aria-selected="false" tabindex="-1">Env. map generation</button>
+  </div>
+
+  <div class="ul-panel" role="tabpanel" id="ul-panel-retrieval" aria-labelledby="ul-tab-retrieval">
+    <div class="ul-stage">
+      {%- assign n = 0 %}
+      {%- for set in data.retrieval %}
+      <div class="ul-retrieval-set"{% unless forloop.first %} hidden{% endunless %}>
+        {%- for pair in set %}
+        {%- assign n = n | plus: 1 %}
+        <div class="ul-pair">
+          {%- for role in (1..2) %}
+          {%- if role == 1 %}{% assign item = pair.query %}{% assign side = 'query' %}{% else %}{% assign item = pair.result %}{% assign side = 'result' %}{% endif %}
+          {%- assign label = '' %}
+          {%- for entry in labels %}{% assign key = entry | split: ':' %}{% if key[0] == item.kind %}{% assign label = key[1] %}{% endif %}{% endfor %}
+          <div class="ul-cell ul-{{ side }}">
+            {%- if item.kind == 'text' %}
+            <p class="ul-media ul-text" title="{{ item.text | escape }}"><span class="ul-tag">{{ label }}</span>“{{ item.text }}”</p>
+            {%- else %}
+            <span class="ul-media is-{% if item.kind == 'envmap' %}env{% else %}square{% endif %}"><img src="{{ dir }}/retrieval/{{ n }}_{{ side }}.jpg" alt="{% if side == 'query' %}Query{% else %}Retrieved{% endif %} {{ label | downcase | replace: 'env. map', 'environment map' }}" loading="lazy" decoding="async"><span class="ul-tag">{{ label }}</span></span>
+            {%- endif %}
+          </div>
+          {%- endfor %}
+          <span class="ul-arrow" aria-hidden="true"></span>
+        </div>
+        {%- endfor %}
+      </div>
+      {%- endfor %}
+    </div>
+    <div class="ul-controls">
+      <span class="ul-controls-label" id="ul-retrieval-label">Examples</span>
+      {%- for set in data.retrieval %}
+      <button type="button" class="ul-chip" data-set="{{ forloop.index0 }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}" aria-describedby="ul-retrieval-label">{{ forloop.index }}</button>
+      {%- endfor %}
+    </div>
+    <p class="ul-caption"><strong>Each query and its closest match</strong><span>different lighting modalities share the same latent space</span></p>
+  </div>
+
+  {%- assign scene = data.relighting | first %}
+  <div class="ul-panel" role="tabpanel" id="ul-panel-relighting" aria-labelledby="ul-tab-relighting" data-scene="{{ scene.id }}" hidden>
+    <div class="ul-stage">
+      <div class="ul-relight">
+        <span class="ul-media ul-relight-input"><img src="{{ dir }}/relight/{{ scene.id }}/input.jpg" alt="Input photo" loading="lazy" decoding="async"><span class="ul-tag">Input</span></span>
+        <span class="ul-media ul-relight-env"><img src="{{ dir }}/relight/{{ scene.id }}/env_0.jpg" alt="Target lighting: environment map rotated by 0 degrees" loading="lazy" decoding="async"><span class="ul-tag">Lighting</span></span>
+        <span class="ul-media ul-relight-out"><img src="{{ dir }}/relight/{{ scene.id }}/relit_0.jpg" alt="The input photo relit by UniLight under this lighting" loading="lazy" decoding="async"><span class="ul-tag">Relit</span></span>
+      </div>
+    </div>
+    <div class="ul-controls">
+      {%- for s in data.relighting %}
+      <button type="button" class="ul-thumb is-square" data-scene="{{ s.id }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}" aria-label="{{ s.label }}" title="{{ s.label }}"><img src="{{ dir }}/relight/{{ s.id }}/input.jpg" alt="" loading="lazy" decoding="async"></button>
+      {%- endfor %}
+      <label class="ul-slider">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        <input type="range" min="-180" max="180" step="10" value="0" aria-label="Rotate the lighting (degrees)">
+        <output>0°</output>
+      </label>
+    </div>
+    <p class="ul-caption"><strong>Drag the slider to rotate the lighting</strong><span>Relit by UniLight under the rotated env. map</span></p>
+  </div>
+
+  {%- assign scene = data.generation | first %}
+  <div class="ul-panel" role="tabpanel" id="ul-panel-generation" aria-labelledby="ul-tab-generation" hidden>
+    <div class="ul-stage">
+      {%- for s in data.generation %}
+      <div class="ul-generation" data-scene="{{ s.id }}"{% unless forloop.first %} hidden{% endunless %}>
+        <span class="ul-media ul-gen-input"><img src="{{ dir }}/gen/{{ s.id }}/input.jpg" alt="Input photo" loading="lazy" decoding="async"><span class="ul-tag">Input</span></span>
+        <span class="ul-media ul-gen-ours"><img src="{{ dir }}/gen/{{ s.id }}/unilight.jpg" alt="Environment map generated by UniLight from the photo" loading="lazy" decoding="async"><span class="ul-tag">UniLight</span></span>
+        <span class="ul-media ul-gen-gt"><img src="{{ dir }}/gen/{{ s.id }}/gt.jpg" alt="Ground-truth environment map" loading="lazy" decoding="async"><span class="ul-tag">Ground truth</span></span>
+      </div>
+      {%- endfor %}
+    </div>
+    <div class="ul-controls">
+      {%- for s in data.generation %}
+      <button type="button" class="ul-thumb" data-scene="{{ s.id }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}" aria-label="{{ s.label }}" title="{{ s.label }}"><img src="{{ dir }}/gen/{{ s.id }}/input.jpg" alt="" loading="lazy" decoding="async"></button>
+      {%- endfor %}
+    </div>
+    <p class="ul-caption"><strong>Environment map generated from one photo</strong><span>UniLight (top) and the ground truth (bottom)</span></p>
+  </div>
+</figure>

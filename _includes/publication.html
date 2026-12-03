@@ -8,6 +8,8 @@
     </video>
     {% elsif project.light_demo %}
     {% include light-demo.html project=project %}
+    {% elsif project.unilight_demo %}
+    {% include unilight-demo.html project=project %}
     {% else %}
     <button class="image-zoom" type="button" data-lightbox aria-label="Enlarge figure: {{ project.title | escape }}">
       <img src="{{ project.image | relative_url }}" alt="Overview of {{ project.title | escape }}" loading="lazy" decoding="async">
